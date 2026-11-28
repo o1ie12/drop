@@ -12,7 +12,7 @@ import SwiftUI
 import ServiceManagement
 import UserNotifications
 
-// MARK: - Colors: a warm paper ramp, one accent (cream by default; dark when chosen)
+// MARK: - Colors: native label colors for text, a warm off-white window, one accent
 
 func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
     func ns(_ h: UInt32) -> NSColor {
@@ -22,29 +22,36 @@ func dyn(_ light: UInt32, _ dark: UInt32) -> Color {
 }
 
 enum Palette {
-    static let paper = dyn(0xF1EDE4, 0x1E1F1B)      // window background
-    static let card = dyn(0xFBF9F4, 0x282924)       // the index card and grouped settings
-    static let ink = dyn(0x23241F, 0xECEBE4)        // primary text
-    static let secondary = dyn(0x6B6C63, 0xA3A398)  // secondary text
-    static let muted = dyn(0x96968B, 0x77786E)      // labels, meta
-    static let hairline = dyn(0xE3DED2, 0x34352F)
-    static let onAccent = dyn(0xFBF9F4, 0x1E1F1B)
+    static let window = dyn(0xF6F4EF, 0x1C1C1E)     // warm off-white, not beige
+    static let surface = dyn(0xFFFFFF, 0x2A2A2D)    // cards
+    static let tertiary = Color(nsColor: .tertiaryLabelColor)
+    static let fill = Color.primary.opacity(0.045)  // inset blocks and the secondary button
+    static let hairline = Color.primary.opacity(0.07)
+    static let onAccent = dyn(0xFFFFFF, 0x10181B)
 
-    /// Accent dark enough for text and filled buttons on the light card (4.5:1), lighter in dark mode
+    /// Strong enough for white text in light mode; lighter (with dark text) in dark mode
     static func accent(_ name: String) -> Color {
         switch name {
-        case "blue": return dyn(0x3E7F94, 0xB2D6E1)
-        case "lavender": return dyn(0x6A55A3, 0xB4A2E0)
-        case "peach": return dyn(0xB0583A, 0xF0A586)
-        default: return dyn(0x4F7449, 0x93B88C)
+        case "sage": return dyn(0x4F7449, 0x9CC294)
+        case "lavender": return dyn(0x6A55A3, 0xB9A8E6)
+        case "peach": return dyn(0xB0583A, 0xF2AA8A)
+        default: return dyn(0x357A92, 0x8CC8DC)
         }
     }
 }
 
-extension Font {
-    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
-    static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight, design: .monospaced) }
+/// A white card with a soft neutral shadow and a hairline edge
+struct CardBackground: ViewModifier {
+    var radius: CGFloat = 16
+    func body(content: Content) -> some View {
+        content
+            .background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(Palette.surface)
+                .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+                .shadow(color: .black.opacity(0.05), radius: 16, y: 6))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Palette.hairline, lineWidth: 0.5))
+    }
 }
+extension View { func card(_ radius: CGFloat = 16) -> some View { modifier(CardBackground(radius: radius)) } }
 
 // MARK: - Drops file
 
@@ -272,7 +279,7 @@ func prettyDay(_ key: String, _ format: String) -> String {
 
 // MARK: - Views
 
-/// Today's drop, set like a dictionary entry on an index card. The accent rule under the title is the signature.
+/// Today's card: kind and card number, the word, its meaning, an example block and a tip
 struct Entry: View {
     @ObservedObject var store = Store.shared
     @AppStorage("accent") var accent = "blue"
@@ -282,74 +289,91 @@ struct Entry: View {
         let acc = Palette.accent(accent)
         VStack(alignment: .leading, spacing: 0) {
             if let item = store.todayItem, let entry = store.todayEntry {
-                HStack(spacing: 8) {
-                    Text(meta(item, entry)).foregroundStyle(entry.review ? acc : Palette.muted)
+                HStack(spacing: 6) {
+                    Text(entry.review ? "Review · \(item.kind == .word ? "Word" : "Math")" : (item.kind == .word ? "Word" : "Math"))
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(acc)
                     Spacer()
-                    Text(prettyDay(dayKey(), "EEE, MMM d")).foregroundStyle(Palette.muted)
+                    Text(number(item)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Palette.tertiary)
                 }
-                .font(.mono(11))
                 Text(item.title)
-                    .font(.ui(big ? 40 : 28, .medium)).tracking(big ? -0.6 : -0.3)
-                    .foregroundStyle(Palette.ink)
+                    .font(.system(size: big ? 44 : 30, weight: .semibold)).tracking(big ? -1.1 : -0.6)
+                    .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 12)
-                Rectangle().fill(acc).frame(height: 1.5).padding(.top, 8)
-                VStack(alignment: .leading, spacing: big ? 12 : 8) {
-                    if !item.main.isEmpty {
-                        Text(item.main).font(.ui(big ? 17 : 15)).foregroundStyle(Palette.ink)
-                    }
-                    if !item.example.isEmpty {
-                        Text(item.example).font(.ui(big ? 15 : 13)).foregroundStyle(Palette.secondary)
-                    }
-                    if !item.tip.isEmpty {
-                        (Text("Tip  ").font(.mono(big ? 12 : 11)).foregroundColor(Palette.muted)
-                         + Text(item.tip).font(.ui(big ? 14 : 12)).foregroundColor(Palette.secondary))
-                    }
+                    .padding(.top, big ? 8 : 4)
+                if !item.main.isEmpty {
+                    Text(item.main).font(.system(size: big ? 17 : 15)).foregroundStyle(.primary.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, big ? 8 : 4)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, big ? 16 : 12)
-                answer(entry, acc).padding(.top, big ? 24 : 16)
+                if !item.example.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Example").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.tertiary)
+                        Text(item.example).font(.system(size: big ? 15 : 13)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.fill))
+                    .padding(.top, big ? 20 : 16)
+                }
+                if !item.tip.isEmpty {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "lightbulb").font(.system(size: 12)).foregroundStyle(Palette.tertiary)
+                        Text(item.tip).font(.system(size: big ? 14 : 12)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.top, 12).padding(.horizontal, 4)
+                }
+                answer(entry, acc).padding(.top, big ? 24 : 20)
             } else {
                 Text(store.fileProblem == nil ? "Out of drops" : "Can't find the drops file")
-                    .font(.ui(20, .medium)).foregroundStyle(Palette.ink)
+                    .font(.system(size: 20, weight: .semibold))
                 Text(store.fileProblem ?? "Every drop has been used. Ask Claude to add more to drops.md")
-                    .font(.ui(13)).foregroundStyle(Palette.secondary).padding(.top, 8)
+                    .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 6)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 
-    func meta(_ item: DropItem, _ entry: DayEntry) -> String {
-        let n = (store.items.firstIndex(of: item) ?? 0) + 1
-        let number = String(format: "No. %02d of %d", n, store.items.count)
-        return [item.kind.rawValue, number, entry.review ? "review" : nil].compactMap { $0 }.joined(separator: " · ")
+    func number(_ item: DropItem) -> String {
+        "No. \((store.items.firstIndex(of: item) ?? 0) + 1) of \(store.items.count)"
     }
 
     @ViewBuilder func answer(_ entry: DayEntry, _ acc: Color) -> some View {
         if let result = entry.result {
-            HStack {
-                Text(result == "knew" ? "Knew it · next drop tomorrow"
-                                      : "Missed · back \(prettyDay(addDays(dayKey(), 3), "EEE, MMM d"))")
-                    .font(.mono(12)).foregroundStyle(Palette.secondary)
+            let knew = result == "knew"
+            HStack(spacing: 10) {
+                Image(systemName: knew ? "checkmark.circle.fill" : "arrow.uturn.backward.circle.fill")
+                    .font(.system(size: 20)).foregroundStyle(acc)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(knew ? "Knew it" : "Coming back").font(.system(size: 13, weight: .semibold))
+                    Text(knew ? "Next drop tomorrow" : "Back on \(prettyDay(addDays(dayKey(), 3), "EEEE, MMM d"))")
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
                 Spacer()
-                Button("Undo") { store.undoAnswer() }
-                    .buttonStyle(.plain).font(.ui(12)).foregroundStyle(Palette.muted)
+                Button("Undo") { store.undoAnswer() }.buttonStyle(.plain)
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
             }
-            .frame(height: 32)
+            .padding(.horizontal, 12).frame(height: big ? 52 : 48)
+            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.fill))
         } else {
             HStack(spacing: 8) {
                 Button { store.answer(knew: true) } label: {
-                    Text("Knew it").font(.ui(13, .medium)).foregroundStyle(Palette.onAccent)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(RoundedRectangle(cornerRadius: 8).fill(acc))
+                    Label("Knew it", systemImage: "checkmark")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.onAccent)
+                        .frame(maxWidth: .infinity, minHeight: big ? 38 : 34)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(acc))
                         .contentShape(Rectangle())
                 }
+                .keyboardShortcut(.return, modifiers: [])
                 Button { store.answer(knew: false) } label: {
-                    Text("Didn't know").font(.ui(13, .medium)).foregroundStyle(Palette.ink)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                        .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Palette.hairline, lineWidth: 1))
+                    Label("Didn't know", systemImage: "xmark")
+                        .font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, minHeight: big ? 38 : 34)
+                        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Palette.fill))
                         .contentShape(Rectangle())
                 }
+                .keyboardShortcut(.delete, modifiers: [])
             }
             .buttonStyle(PressStyle())
         }
@@ -361,10 +385,12 @@ struct PressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .opacity(configuration.isPressed ? 0.9 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
+/// The menu bar popover keeps the native frosted background
 struct PanelView: View {
     @ObservedObject var store = Store.shared
     @AppStorage("accent") var accent = "blue"
@@ -374,25 +400,153 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 0) {
             Entry().padding(20)
             Rectangle().fill(Palette.hairline).frame(height: 1)
-            HStack(spacing: 8) {
-                Text("\(store.streak)-day streak").foregroundStyle(Palette.muted)
+            HStack(spacing: 6) {
+                Image(systemName: "flame").font(.system(size: 11)).foregroundStyle(Palette.tertiary)
+                Text("\(store.streak)-day streak").foregroundStyle(.secondary)
                 if store.newLeft < 7 && !store.items.isEmpty {
-                    Text("\(store.newLeft) new left").foregroundStyle(Palette.accent(accent))
+                    Text("· \(store.newLeft) left").foregroundStyle(Palette.accent(accent))
                         .help("Running low. Ask Claude to add more drops")
                 }
                 Spacer()
-                Button("Open Drop", action: openWindow).buttonStyle(.plain)
-                    .font(.ui(12)).foregroundStyle(Palette.secondary)
+                Button(action: openWindow) {
+                    HStack(spacing: 4) { Text("Stats and review"); Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)) }
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
             }
-            .font(.mono(11))
+            .font(.system(size: 12))
             .padding(.horizontal, 20).frame(height: 40)
         }
         .frame(width: 340)
-        .background(Palette.card)
     }
 }
 
 struct WindowView: View {
+    @ObservedObject var store = Store.shared
+    @AppStorage("accent") var accent = "blue"
+    @State var openReview: String?
+
+    var body: some View {
+        let acc = Palette.accent(accent)
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .center) {
+                    Text(prettyDay(dayKey(), "EEEE, MMMM d")).font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    Spacer()
+                    Button { (NSApp.delegate as? AppDelegate)?.showSettings() } label: {
+                        Image(systemName: "gearshape").font(.system(size: 14)).foregroundStyle(.secondary)
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("Settings")
+                }
+
+                Entry(big: true).padding(28).card().padding(.top, 12)
+
+                activity(acc).padding(20).card().padding(.top, 16)
+
+                review.padding(.top, 32)
+            }
+            .padding(.horizontal, 28)
+            .padding(.top, 12)
+            .padding(.bottom, 28)
+            .frame(maxWidth: 600, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Palette.window)
+    }
+
+    // One card: the four figures, then the last 30 days
+    func activity(_ acc: Color) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 0) {
+                figure("\(store.streak)", "Day streak")
+                Rectangle().fill(Palette.hairline).frame(width: 1, height: 36)
+                figure("\(store.best)", "Best").padding(.leading, 16)
+                Rectangle().fill(Palette.hairline).frame(width: 1, height: 36)
+                figure(store.knewRate(.word).map { "\($0)%" } ?? "–", "Words known").padding(.leading, 16)
+                Rectangle().fill(Palette.hairline).frame(width: 1, height: 36)
+                figure(store.knewRate(.math).map { "\($0)%" } ?? "–", "Math known").padding(.leading, 16)
+            }
+            Rectangle().fill(Palette.hairline).frame(height: 1).padding(.vertical, 16)
+            HStack {
+                Text("Last 30 days").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                HStack(spacing: 12) { key(acc, "Knew"); key(acc.opacity(0.3), "Missed") }
+            }
+            let today = dayKey()
+            HStack(spacing: 4) {
+                ForEach((0..<30).reversed().map { addDays(today, -$0) }, id: \.self) { k in
+                    let r = store.state.days[k]?.result
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(r == "knew" ? acc : r == "missed" ? acc.opacity(0.3) : Palette.fill)
+                        .aspectRatio(1, contentMode: .fit)
+                        .help(prettyDay(k, "EEE, MMM d") + (r.map { ": \($0)" } ?? ""))
+                }
+            }
+            .padding(.top, 12)
+        }
+    }
+
+    func figure(_ value: String, _ name: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 22, weight: .semibold)).monospacedDigit()
+            Text(name).font(.system(size: 12)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    func key(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 8, height: 8)
+            Text(text).font(.system(size: 11)).foregroundStyle(.secondary)
+        }
+    }
+
+    var review: some View { VStack(alignment: .leading, spacing: 0) { reviewContent } }
+
+    @ViewBuilder var reviewContent: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Review").font(.system(size: 15, weight: .semibold))
+            if !store.reviewList.isEmpty {
+                Text("\(store.reviewList.count)").font(.system(size: 13)).monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        if store.reviewList.isEmpty {
+            Text("Drops you miss come back after 3 days. They wait here until then.")
+                .font(.system(size: 13)).foregroundStyle(.secondary).padding(.top, 6)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(spacing: 0) {
+                ForEach(Array(store.reviewList.enumerated()), id: \.element.0.id) { i, pair in
+                    let (item, due) = pair
+                    if i > 0 { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 16) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Button { openReview = openReview == item.id ? nil : item.id } label: {
+                            HStack(spacing: 8) {
+                                Text(item.title).font(.system(size: 14, weight: .medium))
+                                Text(item.kind == .word ? "Word" : "Math").font(.system(size: 12)).foregroundStyle(Palette.tertiary)
+                                Spacer()
+                                Text("Back " + prettyDay(due, "MMM d")).font(.system(size: 12)).foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Palette.tertiary)
+                                    .rotationEffect(.degrees(openReview == item.id ? 90 : 0))
+                            }
+                            .frame(height: 40).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        if openReview == item.id {
+                            Text(item.main).font(.system(size: 13))
+                            if !item.example.isEmpty { Text(item.example).font(.system(size: 12)).foregroundStyle(.secondary) }
+                            Spacer().frame(height: 10)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+            }
+            .card(12).padding(.top, 10)
+        }
+    }
+}
+
+/// Settings in their own window, in the native grouped style (like System Settings)
+struct SettingsView: View {
     @ObservedObject var store = Store.shared
     @AppStorage("accent") var accent = "blue"
     @AppStorage("mix") var mix = "alternate"
@@ -400,45 +554,49 @@ struct WindowView: View {
     @AppStorage("remind") var remind = false
     @AppStorage("remindMinutes") var remindMinutes = 8 * 60
     @State var loginOn = SMAppService.mainApp.status == .enabled
-    @State var openReview: String?
 
     var body: some View {
         let acc = Palette.accent(accent)
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 0) {
-                Entry(big: true)
-                    .padding(28)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(Palette.card))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.hairline, lineWidth: 1))
-
-                // Figures: one quiet row, no boxes
-                HStack(alignment: .firstTextBaseline, spacing: 40) {
-                    figure("\(store.streak)", "day streak")
-                    figure("\(store.best)", "best streak")
-                    figure(store.knewRate(.word).map { "\($0)%" } ?? "–", "words known")
-                    figure(store.knewRate(.math).map { "\($0)%" } ?? "–", "math known")
+        Form {
+            Section {
+                Picker("Mix", selection: $mix) {
+                    Text("Alternate").tag("alternate"); Text("Words").tag("words"); Text("Math").tag("math")
                 }
-                .padding(.top, 32)
-
-                label("Last 30 days").padding(.top, 32)
-                last30(acc).padding(.top, 12)
-
-                label("Review").padding(.top, 32)
-                review.padding(.top, 8)
-
-                label("Settings").padding(.top, 32)
-                settings(acc).padding(.top, 12)
-
-                Text("\(store.items.count) drops in the file · \(store.newLeft) new left")
-                    .font(.mono(11)).foregroundStyle(Palette.muted).padding(.top, 12)
+                Picker("Appearance", selection: $appearance) {
+                    Text("Light").tag("light"); Text("Dark").tag("dark"); Text("System").tag("system")
+                }
+                LabeledContent("Accent") {
+                    HStack(spacing: 10) {
+                        ForEach(["blue", "sage", "lavender", "peach"], id: \.self) { name in
+                            Button { accent = name } label: {
+                                Circle().fill(Palette.accent(name)).frame(width: 16, height: 16)
+                                    .overlay(Circle().strokeBorder(.white.opacity(accent == name ? 0.9 : 0), lineWidth: 2))
+                                    .overlay(Circle().stroke(Palette.accent(name).opacity(accent == name ? 1 : 0), lineWidth: 1.5).padding(-1.5))
+                            }.buttonStyle(.plain).help(name.capitalized)
+                        }
+                    }
+                }
             }
-            .padding(.horizontal, 32)
-            .padding(.top, 40)       // clears the window buttons
-            .padding(.bottom, 32)
-            .frame(maxWidth: 624, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            Section {
+                Toggle("Daily reminder", isOn: $remind)
+                if remind { DatePicker("Time", selection: remindTime, displayedComponents: .hourAndMinute) }
+                Toggle("Open at login", isOn: $loginOn)
+            }
+            Section {
+                LabeledContent("File") {
+                    Text(dropsURL.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                        .lineLimit(1).truncationMode(.head)
+                }
+                LabeledContent("Cards") { Text("\(store.items.count) total, \(store.newLeft) new left").monospacedDigit() }
+                Button("Reload drops") { store.reloadIfChanged(force: true); store.ensureToday() }
+            } footer: {
+                Text("When it gets low, ask Claude to add more to drops.md").font(.system(size: 11)).foregroundStyle(.secondary)
+            }
         }
-        .background(Palette.paper)
+        .formStyle(.grouped)
+        .tint(acc)
+        .frame(width: 460)
+        .fixedSize(horizontal: false, vertical: true)
         .onChange(of: mix) { _, _ in store.ensureToday() }
         .onChange(of: appearance) { _, v in NSApp.appearance = AppDelegate.appearance(for: v) }
         .onChange(of: remind) { _, on in Reminder.update(on: on, minutes: remindMinutes) }
@@ -447,137 +605,6 @@ struct WindowView: View {
             do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
             catch { loginOn = SMAppService.mainApp.status == .enabled }
         }
-    }
-
-    func label(_ text: String) -> some View {
-        Text(text).font(.ui(13, .medium)).foregroundStyle(Palette.secondary)
-    }
-
-    func figure(_ value: String, _ name: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(value).font(.ui(22, .medium)).monospacedDigit().foregroundStyle(Palette.ink)
-            Text(name).font(.ui(12)).foregroundStyle(Palette.muted)
-        }
-    }
-
-    // Filled = knew, faint = missed, empty = no drop that day
-    func last30(_ acc: Color) -> some View {
-        let today = dayKey()
-        let keys = (0..<30).reversed().map { addDays(today, -$0) }
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(keys, id: \.self) { k in
-                    let r = store.state.days[k]?.result
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(r == "knew" ? acc : r == "missed" ? acc.opacity(0.3) : Palette.hairline)
-                        .frame(width: 12, height: 12)
-                        .help(prettyDay(k, "MMM d") + (r.map { ": \($0)" } ?? ""))
-                }
-            }
-            HStack(spacing: 16) {
-                key(acc, "knew"); key(acc.opacity(0.3), "missed"); key(Palette.hairline, "no drop")
-            }
-        }
-    }
-
-    func key(_ color: Color, _ text: String) -> some View {
-        HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2).fill(color).frame(width: 8, height: 8)
-            Text(text).font(.mono(11)).foregroundStyle(Palette.muted)
-        }
-    }
-
-    @ViewBuilder var review: some View {
-        if store.reviewList.isEmpty {
-            Text("Nothing to review. Drops you miss come back 3 days later and wait here until then")
-                .font(.ui(13)).foregroundStyle(Palette.muted)
-                .fixedSize(horizontal: false, vertical: true)
-        } else {
-            VStack(spacing: 0) {
-                ForEach(store.reviewList, id: \.0.id) { item, due in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Button { openReview = openReview == item.id ? nil : item.id } label: {
-                            HStack(spacing: 8) {
-                                Text(item.title).font(.ui(14)).foregroundStyle(Palette.ink)
-                                Text(item.kind.rawValue).font(.mono(11)).foregroundStyle(Palette.muted)
-                                Spacer()
-                                Text("back " + prettyDay(due, "MMM d")).font(.mono(11)).foregroundStyle(Palette.muted)
-                            }
-                            .frame(height: 36).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
-                        if openReview == item.id {
-                            Text(item.main).font(.ui(13)).foregroundStyle(Palette.ink)
-                            if !item.example.isEmpty { Text(item.example).font(.ui(12)).foregroundStyle(Palette.secondary) }
-                            Spacer().frame(height: 8)
-                        }
-                        Rectangle().fill(Palette.hairline).frame(height: 1)
-                    }
-                }
-            }
-        }
-    }
-
-    // A grouped list like System Settings: card surface, hairline dividers, native controls
-    func settings(_ acc: Color) -> some View {
-        VStack(spacing: 0) {
-            row("Mix") {
-                Picker("", selection: $mix) {
-                    Text("Alternate").tag("alternate"); Text("Words").tag("words"); Text("Math").tag("math")
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
-            }
-            divider
-            row("Appearance") {
-                Picker("", selection: $appearance) {
-                    Text("Light").tag("light"); Text("Dark").tag("dark"); Text("System").tag("system")
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 220)
-            }
-            divider
-            row("Accent") {
-                HStack(spacing: 12) {
-                    ForEach(["sage", "blue", "lavender", "peach"], id: \.self) { name in
-                        Button { accent = name } label: {
-                            Circle().fill(Palette.accent(name)).frame(width: 14, height: 14)
-                                .overlay(Circle().stroke(Palette.ink.opacity(accent == name ? 0.6 : 0), lineWidth: 1).padding(-3))
-                        }.buttonStyle(.plain).help(name.capitalized)
-                    }
-                }
-            }
-            divider
-            row("Daily reminder") {
-                HStack(spacing: 8) {
-                    if remind {
-                        DatePicker("", selection: remindTime, displayedComponents: .hourAndMinute).labelsHidden()
-                    }
-                    Toggle("", isOn: $remind).toggleStyle(.switch).controlSize(.small).labelsHidden().tint(acc)
-                }
-            }
-            divider
-            row("Open at login") {
-                Toggle("", isOn: $loginOn).toggleStyle(.switch).controlSize(.small).labelsHidden().tint(acc)
-            }
-            divider
-            row("Drops file") {
-                HStack(spacing: 12) {
-                    Text(dropsURL.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                        .font(.mono(11)).foregroundStyle(Palette.muted).lineLimit(1).truncationMode(.head)
-                    Button("Reload") { store.reloadIfChanged(force: true); store.ensureToday() }
-                        .buttonStyle(.plain).font(.ui(12, .medium)).foregroundStyle(acc)
-                }
-            }
-        }
-        .background(RoundedRectangle(cornerRadius: 12).fill(Palette.card))
-        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Palette.hairline, lineWidth: 1))
-    }
-
-    var divider: some View { Rectangle().fill(Palette.hairline).frame(height: 1).padding(.leading, 16) }
-
-    func row<V: View>(_ label: String, @ViewBuilder _ content: () -> V) -> some View {
-        HStack {
-            Text(label).font(.ui(13)).foregroundStyle(Palette.ink)
-            Spacer()
-            content()
-        }
-        .padding(.horizontal, 16).frame(height: 44)
     }
 
     var remindTime: Binding<Date> {
@@ -617,6 +644,7 @@ enum Reminder {
     var statusItem: NSStatusItem!
     let popover = NSPopover()
     var window: NSWindow?
+    var settingsWindow: NSWindow?
     var timer: Timer?
 
     func applicationDidFinishLaunching(_ n: Notification) {
@@ -631,6 +659,9 @@ enum Reminder {
         popover.contentViewController = NSHostingController(rootView: PanelView(openWindow: { [weak self] in self?.showWindow() }))
 
         refresh()
+        // open /Applications/Drop.app --args --window (or --settings) opens that window at launch
+        if CommandLine.arguments.contains("--window") { showWindow() }
+        if CommandLine.arguments.contains("--settings") { showSettings() }
         // Catch the day changing without polling: one slow timer, plus wake and day-change notifications
         timer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { _ in Task { @MainActor in self.refresh() } }
         timer?.tolerance = 300
@@ -680,7 +711,8 @@ enum Reminder {
 
     func showMenu() {
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Drop", action: #selector(showWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Stats and Review", action: #selector(showWindow), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Drop", action: #selector(NSApp.terminate), keyEquivalent: "q")
         statusItem.menu = menu
@@ -691,24 +723,40 @@ enum Reminder {
     @objc func showWindow() {
         popover.performClose(nil)
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 600, height: 780),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                              backing: .buffered, defer: false)
             w.title = "Drop"
             w.titlebarAppearsTransparent = true
             w.isReleasedWhenClosed = false
-            w.minSize = NSSize(width: 480, height: 500)
+            w.titleVisibility = .hidden
+            w.minSize = NSSize(width: 480, height: 520)
             w.contentViewController = NSHostingController(rootView: WindowView())
-            w.setContentSize(NSSize(width: 640, height: 760))
-            w.setFrameAutosaveName("DropWindow")
-            if !w.setFrameUsingName("DropWindow") { w.center() }
+            w.setContentSize(NSSize(width: 600, height: 780))
+            w.setFrameAutosaveName("DropWindow2")
+            if !w.setFrameUsingName("DropWindow2") { w.center() }
             window = w
         }
         refresh()
         Store.shared.markOpened()
         updateIcon()
-        NSApp.setActivationPolicy(.regular)
+        // Menu bar only: the app never shows in the Dock, even with a window open
         window?.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func showSettings() {
+        popover.performClose(nil)
+        if settingsWindow == nil {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 420),
+                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            w.title = "Drop Settings"
+            w.isReleasedWhenClosed = false
+            w.contentViewController = NSHostingController(rootView: SettingsView())
+            w.center()
+            settingsWindow = w
+        }
+        settingsWindow?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -718,25 +766,17 @@ enum Reminder {
     }
 }
 
-final class WindowCloseWatcher: NSObject {
-    static func start() {
-        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
-            if (n.object as? NSWindow)?.title == "Drop" { NSApp.setActivationPolicy(.accessory) }
-        }
-    }
-}
-
 MainActor.assumeIsolated {
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
-    WindowCloseWatcher.start()
 
     // Edit and window menus so ⌘Q, ⌘W and copy work in the window
     let mainMenu = NSMenu(), appItem = NSMenuItem(), editItem = NSMenuItem()
     mainMenu.addItem(appItem); mainMenu.addItem(editItem)
     let appMenu = NSMenu(); appItem.submenu = appMenu
+    appMenu.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings), keyEquivalent: ",")
     appMenu.addItem(withTitle: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
     appMenu.addItem(withTitle: "Quit Drop", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     let edit = NSMenu(title: "Edit"); editItem.submenu = edit
