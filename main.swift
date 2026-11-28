@@ -656,12 +656,17 @@ enum Reminder {
 
         popover.behavior = .transient
         popover.delegate = self
-        popover.contentViewController = NSHostingController(rootView: PanelView(openWindow: { [weak self] in self?.showWindow() }))
+        // Size the popover from the SwiftUI content up front, so it opens below the menu bar at its final size
+        let host = NSHostingController(rootView: PanelView(openWindow: { [weak self] in self?.showWindow() }))
+        host.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = host
+        popover.animates = false
 
         refresh()
         // open /Applications/Drop.app --args --window (or --settings) opens that window at launch
         if CommandLine.arguments.contains("--window") { showWindow() }
         if CommandLine.arguments.contains("--settings") { showSettings() }
+        if CommandLine.arguments.contains("--popover") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.clicked() } }
         // Catch the day changing without polling: one slow timer, plus wake and day-change notifications
         timer = Timer.scheduledTimer(withTimeInterval: 1800, repeats: true) { _ in Task { @MainActor in self.refresh() } }
         timer?.tolerance = 300
@@ -703,6 +708,12 @@ enum Reminder {
         if popover.isShown { popover.performClose(nil); return }
         refresh()
         guard let button = statusItem.button else { return }
+        // The popover follows Drop's appearance setting, not the menu bar's
+        popover.appearance = AppDelegate.appearance(for: UserDefaults.standard.string(forKey: "appearance") ?? "light")
+        if let view = popover.contentViewController?.view {
+            view.layoutSubtreeIfNeeded()
+            popover.contentSize = view.fittingSize
+        }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         Store.shared.markOpened()
