@@ -715,9 +715,36 @@ enum Reminder {
             popover.contentSize = view.fittingSize
         }
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        paintPopover()
         popover.contentViewController?.view.window?.makeKey()
         Store.shared.markOpened()
         updateIcon()
+    }
+
+    // A solid warm background instead of the see-through material (which turns grey over dark windows).
+    // Painting the popover's frame view also colors the little arrow.
+    var popoverFill: NSView?
+    func paintPopover() {
+        guard let frame = popover.contentViewController?.view.window?.contentView?.superview else { return }
+        if popoverFill?.superview !== frame {
+            let v = NSView(frame: frame.bounds)
+            v.autoresizingMask = [.width, .height]
+            v.wantsLayer = true
+            frame.addSubview(v, positioned: .below, relativeTo: frame.subviews.first)
+            popoverFill = v
+        }
+        popover.appearance?.performAsCurrentDrawingAppearance {
+            popoverFill?.layer?.backgroundColor = NSColor(name: nil) {
+                $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? NSColor(srgbRed: 0x26/255, green: 0x26/255, blue: 0x28/255, alpha: 1)
+                    : NSColor(srgbRed: 0xFB/255, green: 0xF9/255, blue: 0xF4/255, alpha: 1)
+            }.cgColor
+        }
+        if popover.appearance == nil {
+            let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            popoverFill?.layer?.backgroundColor = (dark ? NSColor(srgbRed: 0x26/255, green: 0x26/255, blue: 0x28/255, alpha: 1)
+                                                        : NSColor(srgbRed: 0xFB/255, green: 0xF9/255, blue: 0xF4/255, alpha: 1)).cgColor
+        }
     }
 
     func showMenu() {
