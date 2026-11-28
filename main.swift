@@ -401,7 +401,9 @@ struct PanelView: View {
             Entry().padding(20)
             Rectangle().fill(Palette.hairline).frame(height: 1)
             HStack(spacing: 6) {
-                Image(systemName: "flame").font(.system(size: 11)).foregroundStyle(Palette.tertiary)
+                // Orange flame while the streak is alive, grey outline at zero
+                Image(systemName: store.streak > 0 ? "flame.fill" : "flame").font(.system(size: 11))
+                    .foregroundStyle(store.streak > 0 ? Color(nsColor: .systemOrange) : Palette.tertiary)
                 Text("\(store.streak)-day streak").foregroundStyle(.secondary)
                 if store.newLeft < 7 && !store.items.isEmpty {
                     Text("· \(store.newLeft) left").foregroundStyle(Palette.accent(accent))
